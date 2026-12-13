@@ -1,0 +1,53 @@
+# The clock for the Vallima ops app. It only knocks on the app's door on a schedule; all the work happens in the app.
+# Put this file in a small PUBLIC repo (public repos get unlimited free Actions minutes; a private repo would run out in about a week).
+# It contains no secrets and prints no guest details: only counts. Secrets live in the repo's Settings > Secrets > Actions.
+name: Vallima background jobs
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'      # mail: Airbnb emails, date changes, website bookings
+    - cron: '17 */6 * * *'     # prices: PriceLabs sync
+    - cron: '30 21 * * *'      # backup: 03:00 IST
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Which job group
+        type: choice
+        options: [mail, prices, backup]
+        default: mail
+      mode:
+        description: live = really run, dry = look only, verify = compare Airbnb emails with the sheet (mail only)
+        type: choice
+        options: [live, dry, verify]
+        default: dry
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: vallima-${{ github.event.schedule || github.event.inputs.group }}
+      cancel-in-progress: false
+    steps:
+      - name: Call the app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          IN_GROUP: ${{ github.event.inputs.group }}
+          IN_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          case "$SCHEDULE" in
+            '*/5 * * * *')  group=mail ;;
+            '17 */6 * * *') group=prices ;;
+            '30 21 * * *')  group=backup ;;
+            *)              group="$IN_GROUP" ;;
+          esac
+          query=""
+          [ "$IN_MODE" = "dry" ] && query="?dry=1"
+          [ "$IN_MODE" = "verify" ] && query="?verify=1"
+          # -f makes an HTTP error fail the run, so GitHub emails you when the app is down or the secret is wrong
+          curl -fsS --max-time 100 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/jobs/$group$query" -o result.json
+          jq -c '{ok, dry, reports: [.reports[] | {job, ran, seen, actions: (.actions | length), problems: (.problems | length)}]}' result.json
