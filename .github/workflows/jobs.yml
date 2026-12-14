@@ -49,3 +49,5 @@ jobs:
           jq -c '{ok, dry, reports: [.reports[] | {job, ran, seen, actions: (.actions | length), problems: (.problems | length)}]}' result.json
           # If a job read no emails at all, its problems are connection or setup errors (no guest details), so show them.
           jq -r '.reports[] | select(.seen == 0 and (.problems | length) > 0) | "\(.job): \(.problems[0][0:300])"' result.json
+          # Problem types only (no names or codes), so it is safe in a public log.
+          jq -r '.reports[] | .job as $j | .problems[]? | "\($j): " + (if test("No bookings match") then "date change matches no booking" elif test("Several bookings match") then "date change matches several bookings" elif test("Could not read the guest") then "could not read the change request" elif test("no confirmation code") then "update email without a code" elif test("unknown booking") then "update for a booking not in the sheet" elif test("Exception") then "exception" else "other" end)' result.json
