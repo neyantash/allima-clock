@@ -1,13 +1,9 @@
-# The clock for the Vallima ops app. It only knocks on the app's door on a schedule; all the work happens in the app.
+# Manual run button for the Vallima ops app jobs. The real schedule lives on cron-job.org (GitHub's own schedule was unreliable).
 # Put this file in a small PUBLIC repo (public repos get unlimited free Actions minutes; a private repo would run out in about a week).
 # It contains no secrets and prints no guest details: only counts. Secrets live in the repo's Settings > Secrets > Actions.
 name: Vallima background jobs
 
 on:
-  schedule:
-    - cron: '*/5 * * * *'      # mail: Airbnb emails, date changes, website bookings
-    - cron: '17 */6 * * *'     # prices: PriceLabs sync
-    - cron: '30 21 * * *'      # backup: 03:00 IST
   workflow_dispatch:
     inputs:
       group:
